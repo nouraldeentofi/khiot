@@ -83,26 +83,54 @@
     seen(e, v => { if (!v || done) return; done = 1; const t0 = performance.now(); (function go(t) { const k = Math.min(1, (t - t0) / 1300); e.textContent = f(Math.round(end * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(go); })(t0); }, { threshold: .6 });
   });
 
-  /* الآراء: تتحرك لحالها، وتوقف متى ما بغيتي */
+  /* الآراء: الخيط يسحب البطاقات وحدة ورا وحدة، لحالها وبدون نهاية. الماوس ما يوقفها، والزر يوقفها */
   $$('[data-auto]').forEach(box => {
-    const tr = $('.tags', box), it = $$('.tag', tr), dots = $$('.dots i', box), pb = $('[data-pause]', box); let i = 0, ht = 0, vis = false, hold = false, off = calm.matches;
-    const go = n => { i = (n + it.length) % it.length; const a = it[i].getBoundingClientRect(), b = tr.getBoundingClientRect(); tr.scrollBy({ left: a.left + a.width / 2 - b.left - b.width / 2, behavior: smooth() }); };
-    const mark = () => { const b = tr.getBoundingClientRect(), m = b.left + b.width / 2; let q = 0, w = 1e9; it.forEach((t, k) => { const r = t.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - m); if (d < w) { w = d; q = k; } }); const e = tr.scrollWidth - tr.clientWidth; if (Math.abs(tr.scrollLeft) < 4) q = 0; else if (e - Math.abs(tr.scrollLeft) < 4) q = it.length - 1; i = q; dots.forEach((d, k) => d.classList.toggle('on', k === q)); };
-    let t = 0; tr.addEventListener('scroll', () => { if (!t) t = requestAnimationFrame(() => { t = 0; mark(); }); }, { passive: true }); mark();
-    $$('[data-go]', box).forEach(b => b.addEventListener('click', () => { hold = true; go(i + +b.dataset.go); clearTimeout(ht); ht = setTimeout(() => hold = false, 6000); }));
+    const tr = $('.tags', box), it = $$('.tag', tr), rail = $('.rail', box), dots = $$('.dots i', box), pb = $('[data-pause]', box), N = it.length, small = matchMedia('(max-width:680px)');
+    let pos = 0, from = 0, to = 0, t0 = 0, dur = 1050, wide = 370, vis = false, off = calm.matches, wait = 900, last = 0, raf = 0, v0 = 0, ang = 0, spin = 0, drag = null, keys = false;
+    tr.classList.add('run');
+    const size = () => { wide = it[0].offsetWidth + parseFloat(getComputedStyle(tr).columnGap || 22); put(0); };
+    const put = t => {
+      it.forEach((e, k) => { let d = ((k - pos) % N + N) % N; if (d > N / 2) d -= N; e.style.transform = `translateX(${(-d * wide).toFixed(1)}px) rotate(${(ang + (calm.matches ? 0 : Math.sin(t / 1100 + k * 1.7) * .7)).toFixed(2)}deg)`; });
+      rail.style.setProperty('--rx', (pos * wide % 14).toFixed(1) + 'px');
+      const q = ((Math.round(pos) % N) + N) % N; dots.forEach((d, k) => d.classList.toggle('on', k === q));
+    };
+    const go = (n, ms) => { from = pos; to = n; t0 = 0; dur = ms || 1050; if (calm.matches) { pos = to; put(0); } };
+    function frame(now) {
+      raf = vis ? requestAnimationFrame(frame) : 0; const dt = Math.min(.034, (now - (last || now)) / 1000); last = now; const was = pos;
+      if (!drag && pos !== to) { t0 = t0 || now; const k = Math.min(1, (now - t0) / dur), z = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; pos = k < 1 ? from + (to - from) * z : to; if (k === 1) { pos = to = ((to % N) + N) % N; } }
+      else if (!drag && !off && !keys) { wait -= dt * 1000; if (wait <= 0) { wait = small.matches ? 3700 : 2500; go(to + 1); } }
+      /* البطاقة معلّقة بالخيط: لما ينسحب تتأرجح وترجع */
+      if (dt) { const v = (pos - was) * wide / dt, d = Math.abs(v) > 9000 ? 0 : v, a = (d - v0) / dt; v0 = d; spin += (-34 * ang - 3.2 * spin - Math.max(-9000, Math.min(9000, a)) * .02) * dt; ang = Math.max(-7, Math.min(7, ang + spin * dt)); }
+      put(now);
+    }
+    seen(tr, v => { vis = v; if (v && !raf && !calm.matches) { last = 0; raf = requestAnimationFrame(frame); } }, { threshold: .15 });
     const ui = () => { pb.setAttribute('aria-label', off ? 'شغّلي الحركة' : 'وقّفي الحركة'); pb.firstElementChild.firstElementChild.setAttribute('href', off ? '#i-play' : '#i-pause'); }; ui();
-    pb.addEventListener('click', () => { off = !off; ui(); });
-    ['pointerenter', 'focusin', 'touchstart'].forEach(e => tr.addEventListener(e, () => hold = true, { passive: true }));
-    ['pointerleave', 'focusout', 'touchend'].forEach(e => tr.addEventListener(e, () => setTimeout(() => hold = false, 2500), { passive: true }));
-    seen(tr, v => vis = v, { threshold: .4 });
-    setInterval(() => { if (vis && !hold && !off && !document.hidden) go(i + 1); }, 4600);
+    pb.addEventListener('click', () => { off = !off; wait = 300; ui(); });
+    $$('[data-go]', box).forEach(b => b.addEventListener('click', () => { wait = 5000; go(Math.round(to) + +b.dataset.go, 700); }));
+    tr.addEventListener('keydown', e => { const d = { ArrowLeft: 1, ArrowRight: -1 }[e.key]; if (d) { e.preventDefault(); go(Math.round(to) + d, 700); } });
+    tr.addEventListener('focus', () => { keys = tr.matches(':focus-visible'); }); tr.addEventListener('blur', () => { keys = false; });
+    tr.addEventListener('pointerdown', e => { if (e.button) return; drag = { x: e.clientX, p: pos, t: performance.now(), v: 0, lx: e.clientX, on: false }; });
+    tr.addEventListener('pointermove', e => {
+      if (!drag) return; const dx = e.clientX - drag.x, n = performance.now(); if (!drag.on && Math.abs(dx) > 6) { drag.on = true; tr.setPointerCapture(e.pointerId); tr.classList.add('drag'); }
+      if (drag.on) { pos = drag.p + dx / wide; drag.v = drag.v * .7 + (e.clientX - drag.lx) / Math.max(1, n - drag.t) * .3; drag.t = n; drag.lx = e.clientX; if (calm.matches) put(0); }
+    });
+    const drop = () => { if (!drag) return; const d = drag; drag = null; tr.classList.remove('drag'); wait = 5000; if (d.on || pos !== to) go(Math.round(pos + d.v * 160 / wide * 1.6), 620); };
+    tr.addEventListener('pointerup', drop); tr.addEventListener('pointercancel', drop); addEventListener('blur', drop);
+    new ResizeObserver(size).observe(tr); size();
+  });
+
+  /* نقاط الصفوف اللي تنسحب بالإصبع */
+  $$('.sdots').forEach(b => {
+    const row = b.previousElementSibling, ds = $$('i', b), ch = [...row.children]; let t = 0;
+    const mark = () => { t = 0; const m = row.getBoundingClientRect(), e = row.scrollWidth - row.clientWidth, s = Math.abs(row.scrollLeft); let q = 0, w = 1e9; ch.forEach((c, k) => { const r = c.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - m.left - m.width / 2); if (d < w) { w = d; q = k; } }); if (s < 6) q = 0; else if (e - s < 6) q = ch.length - 1; ds.forEach((d, k) => d.classList.toggle('on', k === q)); };
+    row.addEventListener('scroll', () => { if (!t) t = requestAnimationFrame(mark); }, { passive: true }); ds[0] && ds[0].classList.add('on');
   });
 
   /* القائمة المنسدلة */
   const sels = $$('.sel').map(box => {
     const b = $('button', box), ul = $('ul', box), li = $$('li', ul), out = $('.v', b); let a = 0, val = '';
     const act = n => { a = (n + li.length) % li.length; li.forEach((x, k) => x.classList.toggle('act', k === a)); b.setAttribute('aria-activedescendant', li[a].id); li[a].scrollIntoView({ block: 'nearest' }); };
-    const tog = o => { box.classList.toggle('open', o); b.setAttribute('aria-expanded', o); if (matchMedia('(max-width:680px)').matches) root.classList.toggle('lock', o); if (o) act(Math.max(0, li.findIndex(x => x.getAttribute('aria-selected') === 'true'))); };
+    const tog = o => { box.classList.toggle('open', o); b.setAttribute('aria-expanded', o); if (matchMedia('(max-width:680px) and (min-height:501px), (max-width:559px)').matches) root.classList.toggle('lock', o); if (o) act(Math.max(0, li.findIndex(x => x.getAttribute('aria-selected') === 'true'))); };
     const set = k => { li.forEach((x, q) => x.setAttribute('aria-selected', q === k)); val = li[k].dataset.v; out.textContent = li[k].textContent.trim(); box.dispatchEvent(new Event('change')); };
     b.addEventListener('click', () => tog(!box.classList.contains('open')));
     b.addEventListener('keydown', e => { const o = box.classList.contains('open'); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); o ? act(a + (e.key === 'ArrowDown' ? 1 : -1)) : tog(true); } else if (o && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); set(a); tog(false); } else if (o && (e.key === 'Escape' || e.key === 'Tab')) tog(false); });
