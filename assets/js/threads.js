@@ -27,7 +27,7 @@ const float T=6.2831853;
 float mid(float u){return A.x+A.y*(u-.5)+A.z*(sin(T*(u*F.x+P.x))+.45*sin(T*(u*F.y+P.y)));}
 float f(float u){if(a.z>25.)return A.x+A.y*(u-.5)+A.z*sin(T*(u*F.x+P.x));if(a.z>15.)return mid(u)+A.w*1.15*sin(T*(u*F.z*.72+P.w));float q=a.z/(M-1.)*2.-1.;return mid(u)+A.w*q*sin(T*(u*F.z+P.z)+q*.55);}
 void main(){float u=a.x*1.06-.03,e=.004,y=f(u),d=f(u+e)-y;vec2 t=normalize(vec2(e*S.x,d)),n=vec2(-t.y,t.x);float w=a.z>25.?E:a.z>15.?W:.52,x=w+(a.z>15.&&a.z<25.?4.:1.);vec2 p=vec2(u*S.x,y)+n*a.y*x;
-float m=mod(a.z,3.);c=m<.5?s0:m<1.5?s1:s2;v=vec3(a.y*x,u*S.x,u);k=a.z<M||a.z>15.?a.z:-1.;gl_Position=vec4(p.x/S.x*2.-1.,1.-p.y/S.y*2.,0.,k<0.?2.:1.);}`;
+float m=mod(a.z,3.);c=m<.5?s0:m<1.5?s1:s2;v=vec3(a.y*x,u*S.x,u);k=a.z<M||a.z>15.?a.z:-1.;gl_Position=vec4(p.x/S.x*2.-1.,1.-p.y/S.y*2.,k<0.?2.:0.,1.);}`;
   const FS = PRE + `varying vec3 v,c;varying float k;uniform vec3 y0,y1,y2;uniform float ya,sa,W,E,O,G,D;uniform vec4 N;
 void main(){float d=v.x,o=.6/D;vec3 l;float a;
 if(k>25.){float z=v.y-N.x;a=(1.-smoothstep(E-o,E+o,abs(d)))*smoothstep(0.,1.2,N.z-abs(mod(v.y,N.w)-N.z))*step(6.,z)*clamp(1.-z/N.y,0.,1.);l=y0;}
@@ -38,7 +38,7 @@ else{a=(1.-smoothstep(.5-o,.5+o,abs(d)))*sa;l=c;}
 gl_FragColor=vec4(l*a,a);}`;
   /* الستارة: مستطيلات ناعمة الحواف تخفي الخيوط حوالين الكلام */
   const VT = PRE + 'attribute vec4 a;attribute vec2 b;uniform vec3 S;varying vec4 v;void main(){v=vec4(a.zw,b);gl_Position=vec4(a.x/S.x*2.-1.,1.-(a.y-S.z)/S.y*2.,0.,1.);}';
-  const FT = PRE + 'varying vec4 v;uniform float q;void main(){vec2 e=smoothstep(vec2(0.),min(vec2(24.),v.zw*.5),min(v.xy,v.zw-v.xy));gl_FragColor=vec4(0.,0.,0.,e.x*e.y*q);}';
+  const FT = PRE + 'varying vec4 v;uniform float q;void main(){vec2 z=abs(v.zw),e=smoothstep(vec2(0.),min(vec2(v.z<0.?96.:24.,24.),z*.5),min(v.xy,z-v.xy));gl_FragColor=vec4(0.,0.,0.,e.x*e.y*q);}';
   /* الإبرة نفسها */
   const VN = PRE + 'attribute vec3 a;uniform vec2 S;uniform vec4 N;varying vec2 v;void main(){v=a.xy*vec2(N.w,4.);float c=cos(N.z),s=sin(N.z);vec2 p=N.xy+vec2(v.x*c-v.y*s,v.x*s+v.y*c);gl_Position=vec4(p.x/S.x*2.-1.,1.-p.y/S.y*2.,0.,1.);}';
   const FN = PRE + 'varying vec2 v;uniform vec4 N;uniform vec3 y0;uniform float D;void main(){float x=v.x/N.w,w=2.1*sqrt(clamp(x*14.,0.,1.))*pow(clamp(1.-x,0.,1.),.55),o=.6/D,a=1.-smoothstep(w-o,w+o,abs(v.y));float e=(1.-smoothstep(.4,.9,abs(v.y)))*step(.07,x)*step(x,.22);vec3 l=mix(y0,vec3(1.),(1.-smoothstep(0.,1.,abs(v.y+.7)))*.7);l=mix(l,vec3(.17,.07,.1),e);gl_FragColor=vec4(l*a,a);}';
@@ -58,14 +58,17 @@ gl_FragColor=vec4(l*a,a);}`;
   }
 
   let W = 0, H = 0, D = 1, zones = [], boxes = 0, phone = false, last = -1, vel = 0, push = 0, busy = false, dead = false, at = 0, prev = 0, pace = 16, qual = 1;
-  const bands = [...document.querySelectorAll('main>*, body>footer')], whole = '.sws, .ctl, .ct a, .soc a, .wab, .hoopf, .b-line, img';
-  const words = [...document.querySelectorAll('main h1, main h2, main h3, main p, main li, main .tabs button, main .go, .hoopf .lb, main summary, main .cap, main .quote, main img.ink, main .ehoop>span, main .bh span, main .sl b, main .sl span, footer p, footer h2, footer .ls a, .soc a, .sws, .ctl, .ct a, .wab, .hoopf, main .b-line')].filter(e => !e.closest('.patch, .les, .tag, .pfoot .btn, .cmp, .photo'));
+  const bands = [...document.querySelectorAll('main>*:not(.split), main>.split>.band, body>footer')], whole = '.sws, .ctl, .ct a, .soc a, .wab, .hoopf, .b-line, .bdc a, .byl, img, .faq>div:last-child, .fix, .lst, .mdet, .sdots, .facts ul, .hd .logo, .hd .nav, .hd-e';
+  const words = [...document.querySelectorAll('main h1, main h2, main h3, main p, main li, main .tabs button, main .go, .hoopf .lb, main summary, main .cap, main .quote, main img.ink, main .ehoop>span, main .bh span, main .sl b, main .sl span, footer p, footer h2, footer .ls a, .soc a, .sws, .ctl, .ct a, .wab, .hoopf, main .b-line, main .bdc a, main .byl, main .faq>div:last-child, main .fix, main .lst, main .mdet, main .sdots, main .facts ul, main figcaption, main .cplh, main .o-toc a, .hd .logo, .hd .nav, .hd-e')].filter(e => !e.closest('.patch, .les, .tag, .pfoot .btn, .cmp, .photo'));
+  const blocks = [...document.querySelectorAll('main .sh, main .ph0 .g>div:first-child, main .ph0.np .wrap')];
+  /* كلام لاصق بلا كرت وراه (عنوان الأسئلة، فهرس الخصوصية) بيمشي مع التمرير، فالستارة بتغطي كل مشواره */
+  const stuck = e => { const s = e.closest('.faq .sh, .o-toc'); return s && getComputedStyle(s).position === 'sticky' ? s.parentElement : null; };
   function measure() {
     if (dead) return; const y = scrollY, rg = document.createRange(), v = [];
     zones = bands.map(e => { const r = e.getBoundingClientRect(); return { a: r.top + y, b: r.bottom + y, p: kind(e) }; });
-    for (const e of words) {
-      let r; if (e.matches(whole)) r = e.getBoundingClientRect(); else { rg.selectNodeContents(e); r = rg.getBoundingClientRect(); }
-      if (r.width < 4 || r.height < 4) continue; const l = r.left - 18, t = r.top + y - 12, w = r.width + 36, h = r.height + 24, c = (i, j) => [l + w * i, t + h * j, w * i, h * j, w, h];
+    for (const e of cv.clientWidth < 700 ? [...words, ...blocks] : words) {
+      const box = e.matches(whole), px = box ? 26 : 22, py = box ? 26 : 18, top = e.closest('.hd') ? 0 : y; let r; if (box) r = e.getBoundingClientRect(); else { rg.selectNodeContents(e); r = rg.getBoundingClientRect(); }
+      if (r.width < 4 || r.height < 4) continue; const s = stuck(e); if (s) { const q = s.getBoundingClientRect(); r = { left: r.left - 60, width: r.width + 120, top: q.top, bottom: q.bottom, height: q.height }; } const l = r.left - px, up = blocks.includes(e) && e.closest('.ph0'), t = up ? 0 : r.top + top - py, w = r.width + px * 2, h = up ? r.bottom + top + py : r.height + py * 2, c = (i, j) => [l + w * i, t + h * j, w * i, h * j, s ? -w : w, h];
       v.push(...c(0, 0), ...c(1, 0), ...c(0, 1), ...c(0, 1), ...c(1, 0), ...c(1, 1));
     }
     boxes = v.length / 6; gl.bindBuffer(gl.ARRAY_BUFFER, veils); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
@@ -110,7 +113,7 @@ gl_FragColor=vec4(l*a,a);}`;
       }
     }
     gl.disable(gl.SCISSOR_TEST);
-    if (boxes) { gl.useProgram(Q.p); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA); gl.bindBuffer(gl.ARRAY_BUFFER, veils); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 24, 16); gl.uniform3f(Q.u.S, W, H, y); gl.uniform1f(Q.u.q, phone ? .88 : .82); gl.drawArrays(gl.TRIANGLES, 0, boxes); }
+    if (boxes) { gl.useProgram(Q.p); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA); gl.bindBuffer(gl.ARRAY_BUFFER, veils); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 24, 16); gl.uniform3f(Q.u.S, W, H, y); gl.uniform1f(Q.u.q, phone ? .95 : .93); gl.drawArrays(gl.TRIANGLES, 0, boxes); }
   }
 
   /* وهي واقفة: 60 بالثانية على اللابتوب و30 على الجوال، توفير للبطارية. ومع التمرير: كل إطار */
@@ -129,8 +132,8 @@ gl_FragColor=vec4(l*a,a);}`;
     cv.classList.add('on');
   }
   if (!init()) { cv.remove(); return; }
-  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); dead = true; });
-  cv.addEventListener('webglcontextrestored', () => { dead = !init(); if (!dead) start(); });
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); dead = true; cv.style.display = 'none'; });
+  cv.addEventListener('webglcontextrestored', () => { dead = !init(); if (!dead) { cv.style.display = ''; start(); } });
   const ro = new ResizeObserver(() => { measure(); if (calm.matches && W) draw(0, true); }); bands.forEach(b => ro.observe(b)); ro.observe(cv);
   addEventListener('scroll', () => { if (calm.matches && W) draw(0, true); }, { passive: true });
   if (document.fonts) document.fonts.ready.then(measure);
